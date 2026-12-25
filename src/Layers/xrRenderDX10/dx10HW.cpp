@@ -474,7 +474,11 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
 #elif defined(USE_DX10)
     sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 #endif
+#if defined(USE_DX11)
+    sd.BufferCount = ps_r4_triple_buffer ? 3 : 2;
+#else
     sd.BufferCount = 2;
+#endif
 
     // Multisample
 	sd.SampleDesc.Count = 1;
@@ -511,10 +515,14 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
 	//else					P.FullScreen_RefreshRateInHz	= D3DPRESENT_RATE_DEFAULT;
 
 	if (bWindowed) {
-        // TODO: fix this, shouldn't just default to 60hz
 #if defined(USE_DX11)
-        sd_fullscreen.RefreshRate.Numerator   = 60;
-        sd_fullscreen.RefreshRate.Denominator = 1;
+        DXGI_RATIONAL rr = selectRefresh(sd.Width, sd.Height, sd.Format);
+        if (rr.Numerator == 0 || rr.Denominator == 0)
+        {
+            rr.Numerator   = 60;
+            rr.Denominator = 1;
+        }
+        sd_fullscreen.RefreshRate = rr;
 #elif defined(USE_DX10)
         sd.BufferDesc.RefreshRate.Numerator = 60;
 		sd.BufferDesc.RefreshRate.Denominator = 1;
@@ -610,6 +618,17 @@ void CHW::CreateDevice(HWND hwnd, bool move_window)
     _RELEASE(swapchain3);
 
     R_CHK(pContext->QueryInterface(__uuidof(ID3DUserDefinedAnnotation), (void**)&pAnnotation));
+
+    if (ps_r4_max_frame_latency > 0)
+    {
+        IDXGIDevice1* pDXGIDevice = nullptr;
+        if (SUCCEEDED(pDevice->QueryInterface(__uuidof(IDXGIDevice1), (void**)&pDXGIDevice)) && pDXGIDevice)
+        {
+            pDXGIDevice->SetMaximumFrameLatency(static_cast<UINT>(ps_r4_max_frame_latency));
+            Msg("* DX11: Maximum frame latency set to %d (swapchain buffers: %u)", ps_r4_max_frame_latency, sd.BufferCount);
+            pDXGIDevice->Release();
+        }
+    }
 
     renderdoc_set_active_window(pDevice, m_hWnd);
 
@@ -816,9 +835,13 @@ void CHW::Reset(HWND hwnd)
 	if (bWindowed)
 	{
 #if defined(USE_DX11)
-        // TODO: fix
-		cd_fs.RefreshRate.Numerator = 60;
-        cd_fs.RefreshRate.Denominator = 1;
+        DXGI_RATIONAL rr = selectRefresh(cd.Width, cd.Height, cd.Format);
+        if (rr.Numerator == 0 || rr.Denominator == 0)
+        {
+            rr.Numerator   = 60;
+            rr.Denominator = 1;
+        }
+        cd_fs.RefreshRate = rr;
 #elif defined(USE_DX10)
 		desc.RefreshRate.Numerator = 60;
 		desc.RefreshRate.Denominator = 1;
