@@ -8,6 +8,7 @@ class dx10SamplerStateCache
 public:
 	enum
 	{
+		hDirtyHandle = 0xFFFFFFFE,
 		hInvalidHandle = 0xFFFFFFFF
 	};
 
@@ -36,6 +37,11 @@ public:
 
 	//	Marks all device sample as unused
 	void ResetDeviceState();
+	void InvalidatePSSampler(u32 slot)
+	{
+		if (slot < D3D_COMMONSHADER_SAMPLER_SLOT_COUNT)
+			m_aPSSamplers[slot] = (SHandle)hDirtyHandle;
+	}
 
 	//	Private declarations
 private:
@@ -52,13 +58,13 @@ private:
 	void CreateState(StateDecs desc, IDeviceState** ppIState);
 	SHandle FindState(const StateDecs& desc, u32 StateCRC);
 
-	void PrepareSamplerStates(
+	bool PrepareSamplerStates(
 		HArray& samplers,
 		ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT],
 		SHandle pCurrentState[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT],
 		u32& uiMin,
 		u32& uiMax
-	) const;
+	);
 
 	//	Private data
 private:

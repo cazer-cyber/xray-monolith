@@ -89,28 +89,49 @@ void dx10SamplerStateCache::ClearStateArray()
 	m_StateArray.clear_not_free();
 }
 
-void dx10SamplerStateCache::PrepareSamplerStates(
+bool dx10SamplerStateCache::PrepareSamplerStates(
 	HArray& samplers,
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT],
 	SHandle pCurrentState[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT],
 	u32& uiMin,
 	u32& uiMax
-) const
+)
 {
-	//	It seems that sizeof pSS is 4 wor win32!
-	ZeroMemory(pSS, sizeof(pSS[0])*D3D_COMMONSHADER_SAMPLER_SLOT_COUNT);
+	u32 minDirty = D3D_COMMONSHADER_SAMPLER_SLOT_COUNT;
+	u32 maxDirty = 0;
 
-	for (u32 i = 0; i < samplers.size(); ++i)
+	for (u32 i = 0; i < D3D_COMMONSHADER_SAMPLER_SLOT_COUNT; ++i)
 	{
-		if (samplers[i] != hInvalidHandle)
+		const SHandle wanted = (i < samplers.size()) ? samplers[i] : (SHandle)hInvalidHandle;
+		if (pCurrentState[i] != wanted)
 		{
-			VERIFY(samplers[i]<m_StateArray.size());
-			pSS[i] = m_StateArray[samplers[i]].m_pState;
+			pCurrentState[i] = wanted;
+			if (i < minDirty)
+				minDirty = i;
+			maxDirty = i;
 		}
 	}
 
-	uiMin = 0;
-	uiMax = D3D_COMMONSHADER_SAMPLER_SLOT_COUNT - 1;
+	if (minDirty > maxDirty)
+		return false;
+
+	for (u32 i = minDirty; i <= maxDirty; ++i)
+	{
+		const SHandle h = pCurrentState[i];
+		if (h != (SHandle)hInvalidHandle && h != (SHandle)hDirtyHandle)
+		{
+			VERIFY(h < m_StateArray.size());
+			pSS[i] = m_StateArray[h].m_pState;
+		}
+		else
+		{
+			pSS[i] = nullptr;
+		}
+	}
+
+	uiMin = minDirty;
+	uiMax = maxDirty;
+	return true;
 }
 
 void dx10SamplerStateCache::VSApplySamplers(HArray& samplers)
@@ -118,8 +139,8 @@ void dx10SamplerStateCache::VSApplySamplers(HArray& samplers)
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	u32 uiMin;
 	u32 uiMax;
-	PrepareSamplerStates(samplers, pSS, m_aVSSamplers, uiMin, uiMax);
-	HW.pContext->VSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
+	if (PrepareSamplerStates(samplers, pSS, m_aVSSamplers, uiMin, uiMax))
+		HW.pContext->VSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
 }
 
 void dx10SamplerStateCache::PSApplySamplers(HArray& samplers)
@@ -127,8 +148,8 @@ void dx10SamplerStateCache::PSApplySamplers(HArray& samplers)
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	u32 uiMin;
 	u32 uiMax;
-	PrepareSamplerStates(samplers, pSS, m_aPSSamplers, uiMin, uiMax);
-	HW.pContext->PSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
+	if (PrepareSamplerStates(samplers, pSS, m_aPSSamplers, uiMin, uiMax))
+		HW.pContext->PSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
 }
 
 void dx10SamplerStateCache::GSApplySamplers(HArray& samplers)
@@ -136,8 +157,8 @@ void dx10SamplerStateCache::GSApplySamplers(HArray& samplers)
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	u32 uiMin;
 	u32 uiMax;
-	PrepareSamplerStates(samplers, pSS, m_aGSSamplers, uiMin, uiMax);
-	HW.pContext->GSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
+	if (PrepareSamplerStates(samplers, pSS, m_aGSSamplers, uiMin, uiMax))
+		HW.pContext->GSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
 }
 
 #ifdef USE_DX11
@@ -146,8 +167,8 @@ void dx10SamplerStateCache::HSApplySamplers(HArray& samplers)
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	u32 uiMin;
 	u32 uiMax;
-	PrepareSamplerStates(samplers, pSS, m_aHSSamplers, uiMin, uiMax);
-	HW.pContext->HSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
+	if (PrepareSamplerStates(samplers, pSS, m_aHSSamplers, uiMin, uiMax))
+		HW.pContext->HSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
 }
 
 void dx10SamplerStateCache::DSApplySamplers(HArray& samplers)
@@ -155,8 +176,8 @@ void dx10SamplerStateCache::DSApplySamplers(HArray& samplers)
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	u32 uiMin;
 	u32 uiMax;
-	PrepareSamplerStates(samplers, pSS, m_aDSSamplers, uiMin, uiMax);
-	HW.pContext->DSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
+	if (PrepareSamplerStates(samplers, pSS, m_aDSSamplers, uiMin, uiMax))
+		HW.pContext->DSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
 }
 
 void dx10SamplerStateCache::CSApplySamplers(HArray& samplers)
@@ -164,8 +185,8 @@ void dx10SamplerStateCache::CSApplySamplers(HArray& samplers)
 	ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	u32 uiMin;
 	u32 uiMax;
-	PrepareSamplerStates(samplers, pSS, m_aCSSamplers, uiMin, uiMax);
-	HW.pContext->CSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
+	if (PrepareSamplerStates(samplers, pSS, m_aCSSamplers, uiMin, uiMax))
+		HW.pContext->CSSetSamplers(uiMin, uiMax - uiMin + 1, &pSS[uiMin]);
 }
 #endif
 
@@ -200,6 +221,7 @@ void dx10SamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
 		rec.m_pState->Release();
 		CreateState(desc, &rec.m_pState);
 	}
+	ResetDeviceState();
 }
 
 void dx10SamplerStateCache::SetMipLODBias(float uiMipLODBias)
@@ -235,6 +257,7 @@ void dx10SamplerStateCache::SetMipLODBias(float uiMipLODBias)
         rec.m_pState->Release();
         CreateState(desc, &rec.m_pState);
     }
+    ResetDeviceState();
 }
 
 
@@ -242,13 +265,13 @@ void dx10SamplerStateCache::ResetDeviceState()
 {
 	for (int i = 0; i < sizeof(m_aPSSamplers) / sizeof(m_aPSSamplers[0]); ++i)
 	{
-		m_aPSSamplers[i] = (SHandle)hInvalidHandle;
-		m_aVSSamplers[i] = (SHandle)hInvalidHandle;
-		m_aGSSamplers[i] = (SHandle)hInvalidHandle;
+		m_aPSSamplers[i] = (SHandle)hDirtyHandle;
+		m_aVSSamplers[i] = (SHandle)hDirtyHandle;
+		m_aGSSamplers[i] = (SHandle)hDirtyHandle;
 #ifdef USE_DX11
-		m_aHSSamplers[i] = (SHandle)hInvalidHandle;
-		m_aDSSamplers[i] = (SHandle)hInvalidHandle;
-		m_aCSSamplers[i] = (SHandle)hInvalidHandle;
+		m_aHSSamplers[i] = (SHandle)hDirtyHandle;
+		m_aDSSamplers[i] = (SHandle)hDirtyHandle;
+		m_aCSSamplers[i] = (SHandle)hDirtyHandle;
 #endif
 	}
 }
