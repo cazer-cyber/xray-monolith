@@ -63,7 +63,7 @@ namespace CPU
 {
 	void DetectTopology(_processor_info& processor);
 	void LogTopology(const _processor_info& processor);
-	void ApplyAffinity(_processor_info& processor, bool disabled = false);
+	void ApplyAffinity(_processor_info& processor, bool disabled = false, bool amdSingleCcd = false);
 	unsigned GetProcessThreadCount(); // zero if a single-group mask is unavailable
 }
 

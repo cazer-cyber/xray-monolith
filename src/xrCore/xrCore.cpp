@@ -131,7 +131,25 @@ void xrCore::_initialize(LPCSTR _ApplicationName, xrLogger::LogCallback cb, BOOL
 		xrParams::LoadParams();
 		// Apply after commandline.txt is parsed, before filesystem/game workers
 		// start. Process affinity also constrains the existing log thread.
-		CPU::ApplyAffinity(CPU::ID, Core.ParamsData.test(ECoreParams::no_cpu_affinity));
+		CPU::ApplyAffinity(CPU::ID, Core.ParamsData.test(ECoreParams::no_cpu_affinity),
+			Core.ParamsData.test(ECoreParams::amd_single_ccd));
+#ifdef PROCESS_POWER_THROTTLING_CURRENT_VERSION
+		PROCESS_POWER_THROTTLING_STATE powerThrottling{};
+		powerThrottling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+		powerThrottling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+#ifdef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+			| PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+#endif
+			;
+		powerThrottling.StateMask = 0; // Disable EcoQoS throttling & honor 1ms timer resolution
+		if (SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &powerThrottling, sizeof(powerThrottling)))
+			Msg("* CPU power throttling (EcoQoS): disabled for high-performance execution");
+#endif
+		if (!Core.ParamsData.test(ECoreParams::no_high_priority))
+		{
+			if (SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL))
+				Msg("* Main/render thread priority: ABOVE_NORMAL (disable with -no_high_priority)");
+		}
 	}
 	if (init_fs)
 	{

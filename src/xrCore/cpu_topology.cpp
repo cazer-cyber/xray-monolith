@@ -118,7 +118,7 @@ unsigned CPU::GetProcessThreadCount()
 	return Detail::CountProcessors(processMask & systemMask);
 }
 
-void CPU::ApplyAffinity(_processor_info& processor, bool disabled)
+void CPU::ApplyAffinity(_processor_info& processor, bool disabled, bool amdSingleCcd)
 {
 	if (disabled)
 	{
@@ -148,7 +148,7 @@ void CPU::ApplyAffinity(_processor_info& processor, bool disabled)
 		return;
 	}
 	processor.affinity_mask = allowedMask;
-	const auto plan = Detail::SelectAffinity(TopologySnapshot(), processor, 0, allowedMask);
+	const auto plan = Detail::SelectAffinity(TopologySnapshot(), processor, 0, allowedMask, amdSingleCcd);
 	if (!plan.HasPreference())
 	{
 		const char* reason = "no core exclusions needed";
@@ -177,8 +177,10 @@ void CPU::ApplyAffinity(_processor_info& processor, bool disabled)
 		return;
 	}
 
-	const char* policy = plan.selection == Detail::AffinitySelection::IntelPerformance ?
-		"Intel P-cores (Windows efficiency classes)" : "AMD X3D larger-L3 cores";
+	const char* policy =
+		plan.selection == Detail::AffinitySelection::IntelPerformance ? "Intel P-cores (Windows efficiency classes)" :
+		plan.selection == Detail::AffinitySelection::AmdSingleCcd ? "AMD single-CCD L3 domain (-amd_single_ccd)" :
+		"AMD X3D larger-L3 cores";
 	const DWORD error = Detail::ApplyAffinityPlan(plan, allowedMask,
 		[](KAFFINITY mask) { return SetProcessAffinityMask(GetCurrentProcess(), mask); });
 	if (error != ERROR_SUCCESS)

@@ -56,6 +56,8 @@ enum class ECoreParams : u8
 	smap2560,
 	smap3072,
 	smap4096,
+	smap6144,
+	smap8192,
 	bug,
 	sunfilter,
 	sjitter,
@@ -103,6 +105,8 @@ enum class ECoreParams : u8
     volumetric4,
 
 	no_cpu_affinity,
+	no_high_priority,
+	amd_single_ccd,
 };
 
 namespace xrParams {

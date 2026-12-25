@@ -82,6 +82,7 @@ enum class AffinitySelection
 	NoPreference,
 	IntelPerformance,
 	AmdLargeL3,
+	AmdSingleCcd,
 	TopologyUnavailable,
 	MultipleGroups,
 	IntelClassesUnknown,
@@ -96,7 +97,9 @@ struct AffinityPlan
 
 	bool HasPreference() const
 	{
-		return selection == AffinitySelection::IntelPerformance || selection == AffinitySelection::AmdLargeL3;
+		return selection == AffinitySelection::IntelPerformance ||
+			selection == AffinitySelection::AmdLargeL3 ||
+			selection == AffinitySelection::AmdSingleCcd;
 	}
 };
 
@@ -119,7 +122,7 @@ inline bool IsAmdX3d(const _processor_info& processor)
 }
 
 inline AffinityPlan SelectAffinity(const HybridDetect::PROCESSOR_INFO& info,
-	const _processor_info& processor, WORD group, KAFFINITY allowedMask)
+	const _processor_info& processor, WORD group, KAFFINITY allowedMask, bool amdSingleCcd = false)
 {
 	AffinityPlan result;
 	result.mask = allowedMask;
@@ -199,6 +202,27 @@ inline AffinityPlan SelectAffinity(const HybridDetect::PROCESSOR_INFO& info,
 			return result;
 		}
 		result.selection = AffinitySelection::AmdLargeL3;
+	}
+	else if (amdSingleCcd && std::strncmp(processor.v_name, "AuthenticAMD", 12) == 0)
+	{
+		if (!topology.l3_available || info.l3Caches.size() < 2)
+			return result;
+		for (const auto& cache : info.l3Caches)
+		{
+			for (const auto& processors : cache.processors)
+			{
+				if (processors.Group == group && (processors.Mask & allowedMask) != 0)
+				{
+					preferredMask = processors.Mask;
+					result.selection = AffinitySelection::AmdSingleCcd;
+					break;
+				}
+			}
+			if (preferredMask != 0)
+				break;
+		}
+		if (preferredMask == 0)
+			return result;
 	}
 	else
 		return result;
