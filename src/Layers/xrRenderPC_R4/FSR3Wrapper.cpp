@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "FSR3Wrapper.h"
+#include "../xrRenderDX10/StateManager/dx10SamplerStateCache.h"
 
 FSR3Wrapper g_FSR3Wrapper;
 
@@ -105,6 +106,7 @@ void FSR3Wrapper::DispatchUpscale()
     //dispatchParameters.flags = ps_dev_param_6.w > 0 ? FFX_FSR3UPSCALER_DISPATCH_DRAW_DEBUG_VIEW : 0;
 
     FfxErrorCode errorCode = ffxFsr3ContextDispatchUpscale(&m_context, &dispatchParameters);
+    SSManager.ResetDeviceState();
 
     if (errorCode != FFX_OK)
     {

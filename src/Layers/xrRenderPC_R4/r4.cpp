@@ -370,6 +370,8 @@ void CRender::create()
 	if (Core.ParamsData.test(ECoreParams::smap2560)) o.smapsize = 2560;
 	if (Core.ParamsData.test(ECoreParams::smap3072)) o.smapsize = 3072;
 	if (Core.ParamsData.test(ECoreParams::smap4096)) o.smapsize = 4096;
+	if (Core.ParamsData.test(ECoreParams::smap6144)) o.smapsize = 6144;
+	if (Core.ParamsData.test(ECoreParams::smap8192)) o.smapsize = 8192;
 
 	// gloss
 	char* g = strstr(Core.Params, "-gloss ");

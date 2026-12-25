@@ -782,7 +782,7 @@ CRenderTarget::CRenderTarget()
             {
                 int ResFactor = size;
                 if (ps_ssfx_sun_resolution[i] > 0)
-                    ResFactor = std::min(4096, std::max(512, int(ps_ssfx_sun_resolution[i])));
+                    ResFactor = std::min(8192, std::max(512, int(ps_ssfx_sun_resolution[i])));
 
                 rt_sun_smap_depth[i].create(smap_name[i], ResFactor, ResFactor, depth_format);
             }
