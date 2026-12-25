@@ -6,4 +6,9 @@
       <PreprocessorDefinitions>XRCORE_PROFILER;PROFILER_OPTICK=(1);%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(XrAVX2)'=='true'">
+    <ClCompile>
+      <EnableEnhancedInstructionSet>AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
+    </ClCompile>
+  </ItemDefinitionGroup>
 </Project>
