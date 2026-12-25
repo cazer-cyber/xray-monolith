@@ -135,7 +135,8 @@ xr_token upscaler_token[] = {
     { 0, 0 }
 };
 
-u32 ps_r_nvreflex_token = 0;
+// Starts at the value of ps_ssfx_reflex so the console prints the mode that runs
+u32 ps_r_nvreflex_token = 1;
 xr_token nvreflex_token[] = {
     { "off", 0 },
     { "on", 1 },
@@ -575,6 +576,10 @@ int ps_r__tex_evict_enabled    = 0;
 int ps_r__tex_evict_age_frames = 1800;
 int ps_r__tex_evict_batch_size = 200;
 int ps_r__tex_evict_interval   = 600;
+
+int ps_r__detail_decompress_limit = 16;
+int ps_r4_max_frame_latency       = 1;
+int ps_r4_triple_buffer           = 1;
 
 //AVO: detail draw radius
 Flags32 ps_common_flags = {0}; // r1-only
@@ -1721,7 +1726,7 @@ void xrRender_initconsole()
 
 	Fvector tw_min, tw_max;
 
-	CMD4(CCC_Float, "r__geometry_lod", &ps_r__LOD, 0.1f, 2.5f);
+	CMD4(CCC_Float, "r__geometry_lod", &ps_r__LOD, 0.1f, 4.0f);
 	//.	CMD4(CCC_Float,		"r__geometry_lod_pow",	&ps_r__LOD_Power,			0,		2		);
 
 	//.	CMD4(CCC_Float,		"r__detail_density",	&ps_r__Detail_density,		.05f,	0.99f	);
@@ -1832,7 +1837,7 @@ void xrRender_initconsole()
 	CMD4(CCC_Float, "r2_sun_tsm_bias", &ps_r2_sun_tsm_bias, -0.5, +0.5);
 	CMD4(CCC_Float, "r2_sun_near", &ps_r2_sun_near, 1.f, /*50.f*/150.f); //AVO: extended from 50 to 150
 #if RENDER!=R_R1
-	CMD4(CCC_Float, "r2_sun_far", &OLES_SUN_LIMIT_27_01_07, 51.f, 180.f);
+	CMD4(CCC_Float, "r2_sun_far", &OLES_SUN_LIMIT_27_01_07, 51.f, 300.f);
 #endif
 	CMD4(CCC_Float, "r2_sun_near_border", &ps_r2_sun_near_border, .5f, 1.0f);
 	CMD4(CCC_Float, "r2_sun_depth_far_scale", &ps_r2_sun_depth_far_scale, 0.5, 1.5);
@@ -1999,7 +2004,7 @@ void xrRender_initconsole()
     CMD4(CCC_Vector4, "ssfx_ice_color_close", &ps_ssfx_ice_color_close, Fvector4().set(0, 0, 0, 0), Fvector4().set(1, 1, 1, 2));
     CMD4(CCC_Vector3, "ssfx_ice_color_far", &ps_ssfx_ice_color_far, Fvector3().set(0, 0, 0), Fvector3().set(1, 1, 1));
 
-    CMD4(CCC_Vector3, "ssfx_cascades_resolution", &ps_ssfx_sun_resolution, Fvector3().set(0, 0, 0), Fvector3().set(4096, 4096, 4096));
+    CMD4(CCC_Vector3, "ssfx_cascades_resolution", &ps_ssfx_sun_resolution, Fvector3().set(0, 0, 0), Fvector3().set(8192, 8192, 8192));
     CMD4(CCC_Vector3, "ssfx_cascades_delay", &ps_ssfx_sun_delay, Fvector3().set(0, 0, 0), Fvector3().set(5, 5, 5));
 
     CMD4(CCC_Vector4, "ssfx_dev_1", &ps_ssfx_dev_1, Fvector4().set(-1000, -1000, -1000, -1000), Fvector4().set(1000, 1000, 1000, 1000));
@@ -2228,6 +2233,9 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer, "r__tex_evict_age_frames", &ps_r__tex_evict_age_frames, 300, 36000);
 	CMD4(CCC_Integer, "r__tex_evict_batch_size", &ps_r__tex_evict_batch_size, 10,  1000 );
 	CMD4(CCC_Integer, "r__tex_evict_interval",   &ps_r__tex_evict_interval,   60,  3600 );
+	CMD4(CCC_Integer, "r__detail_decompress_limit", &ps_r__detail_decompress_limit, 4, 128);
+	CMD4(CCC_Integer, "r4_max_frame_latency",    &ps_r4_max_frame_latency,    0,   3    );
+	CMD4(CCC_Integer, "r4_triple_buffer",        &ps_r4_triple_buffer,        0,   1    );
 	CMD3(CCC_Mask, "r__use_precompiled_shaders", &psDeviceFlags2, rsPrecompiledShaders); //Alundaio
 	CMD3(CCC_Mask, "r__enable_grass_shadow", &psDeviceFlags2, rsGrassShadow); //Alundaio
 	CMD3(CCC_Mask, "r__no_scale_on_fade", &psDeviceFlags2, rsNoScale); //Alundaio

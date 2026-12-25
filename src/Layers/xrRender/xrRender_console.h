@@ -409,6 +409,11 @@ extern ECORE_API int ps_r__tex_evict_age_frames;
 extern ECORE_API int ps_r__tex_evict_batch_size;
 extern ECORE_API int ps_r__tex_evict_interval;
 
+// High-end PC tuning CVars
+extern ECORE_API int ps_r__detail_decompress_limit;
+extern ECORE_API int ps_r4_max_frame_latency;
+extern ECORE_API int ps_r4_triple_buffer;
+
 extern void xrRender_initconsole();
 extern BOOL xrRender_test_hw();
 

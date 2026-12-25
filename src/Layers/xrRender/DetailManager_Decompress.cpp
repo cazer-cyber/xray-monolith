@@ -118,6 +118,49 @@ void CDetailManager::cache_Decompress(Slot* S)
 		alpha255[i][3] = 255.f * float(DS.palette[i].a3) / 15.f;
 	}
 
+#ifndef _EDITOR
+	struct CachedDetailTri
+	{
+		Fvector v[3];
+		float min_x, max_x, min_z, max_z;
+		bool non_outdoor;
+	};
+	thread_local xr_vector<CachedDetailTri> cached_tris;
+	cached_tris.clear();
+	cached_tris.reserve(triCount);
+	for (u32 tid = 0; tid < triCount; ++tid)
+	{
+		CDB::TRI& T = tris[xrc.r_begin()[tid].id];
+		SGameMtl* mtl = GMLib.GetMaterialByIdx(T.material);
+		if (mtl->Flags.test(SGameMtl::flPassable))
+			continue;
+
+		if (RImplementation.pOutdoorSector)
+		{
+			CSector* sector = (CSector*)RImplementation.getSector(T.sector);
+			if (sector != RImplementation.pOutdoorSector)
+			{
+				CachedDetailTri sentinel{};
+				sentinel.non_outdoor = true;
+				cached_tris.push_back(sentinel);
+				break;
+			}
+		}
+
+		CachedDetailTri ct;
+		ct.v[0] = verts[T.verts[0]];
+		ct.v[1] = verts[T.verts[1]];
+		ct.v[2] = verts[T.verts[2]];
+		ct.min_x = _min(_min(ct.v[0].x, ct.v[1].x), ct.v[2].x) - EPS_L;
+		ct.max_x = _max(_max(ct.v[0].x, ct.v[1].x), ct.v[2].x) + EPS_L;
+		ct.min_z = _min(_min(ct.v[0].z, ct.v[1].z), ct.v[2].z) - EPS_L;
+		ct.max_z = _max(_max(ct.v[0].z, ct.v[1].z), ct.v[2].z) + EPS_L;
+		ct.non_outdoor = false;
+		cached_tris.push_back(ct);
+	}
+	if (cached_tris.empty()) return;
+#endif
+
 	// Prepare to selection
 	float density = ps_r__Detail_density;
 	float jitter = density / 1.7f;
@@ -203,9 +246,9 @@ void CDetailManager::cache_Decompress(Slot* S)
 
 			float r_u, r_v, r_range;
 			bool no_push = false;
+#ifdef _EDITOR
 			for (u32 tid = 0; tid < triCount; tid++)
 			{
-#ifdef _EDITOR
 				Fvector verts[3];
 				SBoxPickInfo& I=pinf[tid];
 				for (int k=0; k<(int)I.inf.size(); k++){
@@ -221,26 +264,20 @@ RDEVICE.Statistic->TEST0.End		();
 						}
 					}
 				}
+			}
 #else
-				CDB::TRI& T = tris[xrc.r_begin()[tid].id];
-				SGameMtl* mtl = GMLib.GetMaterialByIdx(T.material);
-				
-				if (mtl->Flags.test(SGameMtl::flPassable))
+			for (const auto& ct : cached_tris)
+			{
+				if (ct.non_outdoor)
+				{
+					no_push = true;
+					break;
+				}
+				if (Item_P.x < ct.min_x || Item_P.x > ct.max_x || Item_P.z < ct.min_z || Item_P.z > ct.max_z)
 					continue;
 
-				//Detect sector
-				if (RImplementation.pOutdoorSector)
-				{
-					CSector* sector = (CSector*)RImplementation.getSector(T.sector);
-					if (sector != RImplementation.pOutdoorSector)
-					{
-						no_push = true;
-						break;
-					}
-				}
-
-				Fvector Tv[3] = {verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]};
-				if (CDB::TestRayTri(Item_P, dir, Tv, r_u, r_v, r_range,TRUE))
+				Fvector Tv[3] = {ct.v[0], ct.v[1], ct.v[2]};
+				if (CDB::TestRayTri(Item_P, dir, Tv, r_u, r_v, r_range, TRUE))
 				{
 					if (r_range >= 0)
 					{
@@ -250,8 +287,8 @@ RDEVICE.Statistic->TEST0.End		();
 					terrain_normal.mknormal(Tv[0], Tv[1], Tv[2]);
 					break;
 				}
-#endif
 			}
+#endif
 
 			// Slope Limit
 			float DotP = terrain_normal.dotproduct(dir);
